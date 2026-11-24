@@ -5166,7 +5166,8 @@ async function openDayLabour(entryId){
       <label class="dl-lbl">Level · Area<select id="dlPair">${pairs.map((x,i)=>`<option value="${i}">${esc(x.level)} · ${esc(x.area)}</option>`).join('')}</select></label>`;
     window._dlPairs=pairs;
   }
-  const today=new Date(Date.now()+10*3600e3).toISOString().slice(0,10);
+  // the Melbourne date (daylight saving included) — en-CA formats as YYYY-MM-DD
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Australia/Melbourne',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   $('weightModal').innerHTML=`<h3>Add day labour<button class="modal-close" onclick="closeOv('weightOv')">&times;</button></h3>${whereHtml}
     <label class="dl-lbl">Date<input type="date" id="dlDate" value="${today}" max="${today}"></label>
     <label class="dl-lbl">No. of men<input type="number" id="dlMen" min="1" max="60" step="1" inputmode="numeric"></label>
