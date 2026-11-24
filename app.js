@@ -1,5 +1,5 @@
 /* ═══════════════ CONFIG ═══════════════ */
-const APP_VERSION='b5.15';
+const APP_VERSION='b5.16';
 const SUPA_URL='https://oekgtocjtloptrjacmcu.supabase.co';
 const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9la2d0b2NqdGxvcHRyamFjbWN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzMDM2NTAsImV4cCI6MjA5MTg3OTY1MH0.oioNTJ7qWraS0LR3DQcfFvQ9J6V28gbGrwsOEJ6jbk8';
 const BUCKET='schedules';
@@ -251,7 +251,7 @@ async function init(){
   if(isForemanViewMode()){
     try{
       await ensureCrewSession();
-      await loadProjects();await loadEntries();
+      await loadProjects();await loadEntries();await loadDayLabour();
       populateForemanDropdowns();subscribeForemanRealtime();
       $('loadingScreen').style.display='none';
       $('nameOverlay').classList.remove('show');
@@ -567,7 +567,7 @@ function peopleForProject(name){
 function projectsForPerson(personId){
   return assignments.filter(a=>a.person_id===personId).map(a=>a.project_name)}
 async function refreshAll(){
-  await Promise.all([loadProjects(),loadEntries()]);
+  await Promise.all([loadProjects(),loadEntries(),isForemanViewMode()?loadDayLabour():null]);
   if(isForemanViewMode()){populateForemanDropdowns();renderForeman();if(location.hash==='#report'||($('reportPage')&&$('reportPage').style.display==='block'))openReportPage();return}
   if(isSiteViewMode()){populateSiteDropdowns();renderSite();return}
   if(pairsLive||(pairsModeShown!==null&&pairsModeShown!==pairsLive)){onProjectsChanged();renderDash();return}   // b5.14
@@ -4916,9 +4916,9 @@ function renderForeman(){
   fmOrder=r.state;
   const top=r.top.filter(x=>cardMatches(x.e,fq)),main=r.main.filter(x=>cardMatches(x.e,fq));
   $('fmCountNum').textContent=top.length+main.length;
-  if(!top.length&&!main.length){w.innerHTML='<div class="sv-empty"><p>No deliveries match these filters.</p></div>';return}
+  if(!top.length&&!main.length){w.innerHTML=dayLabourStandAloneHtml(fp,fl,fa)+'<div class="sv-empty"><p>No deliveries match these filters.</p></div>';return}
   const anchor=r.kept?cardAnchor(w):null;
-  w.innerHTML=cardListsHtml(top,main,foremanCardHtml,'foreman');
+  w.innerHTML=dayLabourStandAloneHtml(fp,fl,fa)+cardListsHtml(top,main,foremanCardHtml,'foreman');
   restoreCardAnchor(w,anchor)}
 function foremanCardHtml({e,isNew}){
     const delivered=e.status==='Delivered';
@@ -4962,6 +4962,7 @@ function foremanCardHtml({e,isNew}){
       ${installDetailHtml}
       ${progressHtml}
       ${notesHtml}
+      ${dayLabourCardHtml(e)}
     </div>`}
 
 // b5.14: every foreman write checks the database took it (writeEntry) before its history line is written.
@@ -5120,3 +5121,76 @@ async function foremanClearInstall(id){
 }
 
 init();
+
+// ── b5.16: day labour (REO migration 0016, the Master-OPS revamp) ───────────────────────────────────────────────────────
+// MASTER.docx: '+ add day labour' on each schedule card (date · no. of men · total hours · note; the card gives the level /
+// area) and the same outside the cards, picking a level and area. Lines are never edited or deleted here — a wrong one is
+// struck by DBCC (in Master-OPS / the database) and a new one added. Master-OPS reads them into the month cards, where
+// they are checked and approved; nothing here is a payment. Before 0016 is applied the table isn't there: dayLabour stays
+// null and nothing day-labour shows.
+let dayLabour=null;
+async function loadDayLabour(){
+  try{const{data,error}=await sb.from('day_labour_lines').select('id,project_id,entry_id,level,area,work_date,men,total_hours,note,entered_by,struck_at').order('work_date',{ascending:false}).order('id',{ascending:false}).range(0,4999);
+    if(error)throw error;dayLabour=data||[]}
+  catch(e){console.warn('[REO] day labour not loaded:',(e&&e.message)||e);dayLabour=null}}
+function dlLineHtml(l){
+  return `<div class="fm-note fm-dl-line">👷 <b>${esc(fmtDate(l.work_date))}</b> · ${esc(String(l.men))} men · ${esc(String(Number(l.total_hours)))} h${l.note?' — '+esc(l.note):''} <span class="fm-note-meta">— ${esc(l.entered_by)}</span></div>`}
+function dayLabourCardHtml(e){
+  if(dayLabour===null)return'';
+  const lines=dayLabour.filter(l=>l.entry_id===e.id&&!l.struck_at);
+  const can=!!(e.level&&e.area);
+  return `<div class="fm-dl"><div class="fm-dl-head"><span>Day labour${lines.length?' ('+lines.length+')':''}</span>${can?`<button class="fm-mini-btn" onclick="openDayLabour(${e.id})">+ add day labour</button>`:'<span class="fm-note-meta">— no level / area on this schedule yet</span>'}</div>${lines.map(dlLineHtml).join('')}</div>`}
+function dayLabourStandAloneHtml(projName,fl,fa){
+  if(dayLabour===null||!projName)return'';
+  const p=projects.find(x=>x.name===projName);if(!p)return'';
+  let lines=dayLabour.filter(l=>l.project_id===p.id&&l.entry_id==null&&!l.struck_at);
+  if(fl)lines=lines.filter(l=>l.level===fl);
+  if(fa)lines=lines.filter(l=>l.area===fa);
+  return `<div class="sv-card fm-dl-alone"><div class="fm-dl-head"><span>Day labour not on a schedule${lines.length?' ('+lines.length+')':''}</span><button class="fm-mini-btn" onclick="openDayLabour(null)">+ add day labour</button></div>${lines.slice(0,30).map(l=>dlLineHtml(l).replace('👷 ','👷 '+esc(l.level)+' / '+esc(l.area)+' · ')).join('')}${lines.length>30?'<div class="fm-note-meta">… and '+(lines.length-30)+' more</div>':''}</div>`}
+async function openDayLabour(entryId){
+  const e=entryId!=null?entries.find(x=>x.id===entryId):null;
+  const projName=e?e.project:$('fmProj').value;
+  const p=projects.find(x=>x.name===projName);
+  if(!p){alert('Pick the project first.');return}
+  let whereHtml;
+  if(e){
+    whereHtml=`<p style="font-size:12px;color:var(--muted);margin-bottom:10px">${esc(e.project)} / ${esc(e.level)} / ${esc(e.area)}${e.schedule?' · '+esc(e.schedule):''}</p>`;
+  }else{
+    let pairs=[];
+    try{const{data,error}=await sb.from('project_pairs').select('level,area,sort_order').eq('project_id',p.id).eq('status','active').order('sort_order',{ascending:true,nullsFirst:false}).order('id').range(0,999);if(error)throw error;pairs=data||[]}
+    catch(err){alert('The levels and areas could not be loaded — try again.');return}
+    if(!pairs.length){alert(p.name+' has no levels and areas in the REO app yet — they come from Master-OPS Project Setup.');return}
+    whereHtml=`<p style="font-size:12px;color:var(--muted);margin-bottom:6px">${esc(p.name)} — not on a schedule</p>
+      <label class="dl-lbl">Level · Area<select id="dlPair">${pairs.map((x,i)=>`<option value="${i}">${esc(x.level)} · ${esc(x.area)}</option>`).join('')}</select></label>`;
+    window._dlPairs=pairs;
+  }
+  const today=new Date(Date.now()+10*3600e3).toISOString().slice(0,10);
+  $('weightModal').innerHTML=`<h3>Add day labour<button class="modal-close" onclick="closeOv('weightOv')">&times;</button></h3>${whereHtml}
+    <label class="dl-lbl">Date<input type="date" id="dlDate" value="${today}" max="${today}"></label>
+    <label class="dl-lbl">No. of men<input type="number" id="dlMen" min="1" max="60" step="1" inputmode="numeric"></label>
+    <label class="dl-lbl">Total hours (all the men together)<input type="number" id="dlHours" min="0.25" step="0.25" inputmode="decimal"></label>
+    <label class="dl-lbl">Note<textarea id="dlNote" rows="2" maxlength="1000"></textarea></label>
+    <div id="dlErr" class="error-msg" style="display:none"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px"><button class="btn btn-sm btn-ghost" onclick="closeOv('weightOv')">Cancel</button><button class="btn btn-sm" id="dlSave" onclick="saveDayLabour(${e?e.id:'null'},${p.id})">Save</button></div>`;
+  $('weightOv').classList.add('show');
+  setTimeout(()=>{const t=$('dlMen');if(t)t.focus()},60);
+}
+async function saveDayLabour(entryId,projectId){
+  const errBox=$('dlErr');const fail=m=>{errBox.textContent=m;errBox.style.display='block'};
+  const who=(isForemanViewMode()?foremanName:userName)||'';
+  if(!who.trim()){fail('Your name is needed first.');try{$('fmNameOverlay').classList.add('show')}catch(_){}return}
+  const date=$('dlDate').value,men=parseInt($('dlMen').value,10),hours=Math.round(parseFloat($('dlHours').value)*100)/100,note=($('dlNote').value||'').trim();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return fail('Pick the day worked.');
+  if(!(men>=1&&men<=60))return fail('Enter the number of men (1 to 60).');
+  if(!(hours>0))return fail('Enter the total hours worked.');
+  if(hours>men*24)return fail('That is more than 24 hours a man — enter the total for all the men together.');
+  let level,area;
+  if(entryId!=null){const e=entries.find(x=>x.id===entryId);if(!e)return fail('That schedule has gone — reload the page.');level=e.level;area=e.area}
+  else{const pr=(window._dlPairs||[])[parseInt($('dlPair').value,10)];if(!pr)return fail('Pick the level and area.');level=pr.level;area=pr.area}
+  const btn=$('dlSave');btn.disabled=true;btn.textContent='Saving…';
+  const{error}=await sb.from('day_labour_lines').insert({project_id:projectId,entry_id:entryId,level,area,work_date:date,men,total_hours:hours,note:note||null,entered_by:who.trim().slice(0,80)});
+  if(error){btn.disabled=false;btn.textContent='Save';return fail('Not saved — '+(error.message||'try again.'))}
+  closeOv('weightOv');
+  await loadDayLabour();
+  renderForeman();
+}

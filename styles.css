@@ -448,3 +448,9 @@ body.role-supplier .dbcc-only{display:none!important}
   .nav-tab{padding:0 10px;font-size:12px}
   .grid-table th.area-th{height:74px;font-size:8px;min-width:78px;max-width:78px;padding:8px 4px}
 }
+/* b5.16 — day labour on the foreman cards (REO 0016) */
+.fm-dl{margin-top:8px;padding-top:6px;border-top:1px dashed var(--border,#ddd)}
+.fm-dl-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;color:var(--gray-dk);margin-bottom:4px}
+.fm-dl-alone{margin-bottom:12px}
+.dl-lbl{display:block;font-size:12px;font-weight:600;color:var(--gray-dk);margin-top:8px}
+.dl-lbl input,.dl-lbl select,.dl-lbl textarea{display:block;width:100%;margin-top:3px}
