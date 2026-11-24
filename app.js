@@ -2662,6 +2662,8 @@ function renderNotif(){
 function checkPin(){if(!isDbcc())return;adminUnlocked=true;$('pinGate').style.display='none';$('adminContent').style.display='block';showAdminSub('proj')}
 // "Lock" now means sign out (the login is the gate).
 function lockAdmin(){doLogout()}
+// b5.16 (MASTER.docx): People, Project Assignments and Accountability are gone from the admin tabs — who works a job is in
+// Master-OPS now. Their render functions stay unreachable until a cleanup; their tables are untouched.
 function showAdminSub(s){['proj','files','program','fixers','people','assign','account','contacts','security','audit'].forEach(t=>{
   const tab=$('at'+t.charAt(0).toUpperCase()+t.slice(1));if(tab)tab.classList.toggle('active',t===s);
   const panel=$('admin'+t.charAt(0).toUpperCase()+t.slice(1));if(panel)panel.style.display=t===s?'block':'none'});
