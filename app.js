@@ -1,5 +1,5 @@
 /* ═══════════════ CONFIG ═══════════════ */
-const APP_VERSION='b5.15';
+const APP_VERSION='b5.16';
 const SUPA_URL='https://oekgtocjtloptrjacmcu.supabase.co';
 const SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9la2d0b2NqdGxvcHRyamFjbWN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzMDM2NTAsImV4cCI6MjA5MTg3OTY1MH0.oioNTJ7qWraS0LR3DQcfFvQ9J6V28gbGrwsOEJ6jbk8';
 const BUCKET='schedules';
@@ -1413,7 +1413,9 @@ function parseArcText(pageOneText,allText){
   const e={_arc:true};
   const tot=t.match(/Total Tonnes\s+([\d.]+)/i);
   e.weight=tot?parseFloat(tot[1]):null;                    // total_weight
-  e.ctrlCode=(t.match(/\b(JLF\d+)\b/)||[])[1]||null;       // schedule id (ARC prod code)
+  // Schedule id = ARC prod code: 3 letters + 4 digits, prefix is per job (JLF, VDF, WAV...). Filled with a dash, e.g. VDF-0015.
+  const pc=t.match(/\b([A-Z]{3})(\d{4})\b/);
+  e.ctrlCode=pc?pc[1]+'-'+pc[2]:null;
   const dwg=(t.match(/DWG NO\.:\s*(.+?)\s+REV/i)||[])[1];
   e.drawing=dwg?dwg.trim():null;
   const type=/Sundry items/i.test(t)?'accessory':(/\bMeshes\b/i.test(t)?'mesh':(/Bar Mark\s+Product\s+No\.Off/i.test(t)?'bar':'unknown'));
