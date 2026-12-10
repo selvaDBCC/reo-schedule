@@ -4819,7 +4819,7 @@ function siteCardHtml({e,isNew}){
           <div class="sv-loc">${esc(e.level||'—')} / ${esc(e.area||'—')}${e.split_reference?' ('+esc(e.split_reference)+')':''}</div>
         </div>
         ${isNew?'<span class="pill pill-new" title="Added since you opened this list">New</span>':''}
-        ${e.schedule?`<span class="sv-sched">${esc(e.schedule)}</span>`:''}
+        ${e.schedule?`<span class="sv-sched" title="${esc(e.schedule)}">${esc(e.schedule)}</span>`:''}
       </div>
       <div class="sv-date">📅 DBCC Requested Delivery: <b>${fmtDate(e.our_delivery_date)||'Not set'}</b> · ${statusPill}</div>
       <div class="sv-files">${filesHtml}</div>
@@ -4956,7 +4956,7 @@ function foremanCardHtml({e,isNew}){
           <div class="sv-loc">${esc(e.level||'—')} / ${esc(e.area||'—')}${e.split_reference?' ('+esc(e.split_reference)+')':''}</div>
         </div>
         ${isNew?'<span class="pill pill-new" title="Added since you opened this list">New</span>':''}
-        ${e.schedule?`<span class="sv-sched">${esc(e.schedule)}</span>`:''}
+        ${e.schedule?`<span class="sv-sched" title="${esc(e.schedule)}">${esc(e.schedule)}</span>`:''}
       </div>
       <div class="sv-date">📅 DBCC Requested Delivery: <b>${fmtDate(e.our_delivery_date)||'Not set'}</b> · ${statusPill}</div>
       <div class="sv-files">${filesHtml}</div>
